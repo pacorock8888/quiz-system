@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>巨石玩理｜課後練習</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background: #f0f4ff;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 32px 28px;
+      max-width: 560px;
+      width: 100%;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+    }
+
+    .logo {
+      font-size: 22px;
+      font-weight: 800;
+      color: #3b5bdb;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: #888;
+      margin-bottom: 28px;
+    }
+
+    h2 {
+      font-size: 17px;
+      color: #222;
+      margin-bottom: 16px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid #dde;
+      border-radius: 10px;
+      font-size: 15px;
+      margin-bottom: 12px;
+      outline: none;
+      transition: border 0.2s;
+    }
+
+    input[type="text"]:focus { border-color: #3b5bdb; }
+
+    .btn {
+      width: 100%;
+      padding: 13px;
+      background: #3b5bdb;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn:hover { background: #2f4ac2; }
+    .btn:disabled { background: #aaa; cursor: not-allowed; }
+
+    /* 題目區 */
+    .question-block {
+      margin-bottom: 28px;
+    }
+
+    .q-number {
+      font-size: 12px;
+      color: #3b5bdb;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .q-text {
+      font-size: 15px;
+      color: #222;
+      line-height: 1.6;
+      margin-bottom: 12px;
+    }
+
+    .options label {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 14px;
+      border: 1.5px solid #e8e8f0;
+      border-radius: 10px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      color: #333;
+      transition: border 0.15s, background 0.15s;
+    }
+
+    .options label:hover { border-color: #3b5bdb; background: #f5f7ff; }
+    .options input[type="radio"] { margin-top: 2px; accent-color: #3b5bdb; }
+
+    /* 結果 */
+    .result-item {
+      padding: 12px 14px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .result-item.correct { background: #e8f5e9; border-left: 4px solid #43a047; }
+    .result-item.wrong { background: #fce4e4; border-left: 4px solid #e53935; }
+
+    .result-item .q-label { font-weight: 700; margin-bottom: 4px; }
+    .result-item .explanation { color: #555; margin-top: 6px; font-size: 13px; }
+
+    .score-banner {
+      background: #3b5bdb;
+      color: white;
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .score-banner .score { font-size: 42px; font-weight: 900; }
+    .score-banner .score-label { font-size: 14px; opacity: 0.85; margin-top: 4px; }
+
+    .hidden { display: none; }
+
+    .loading {
+      text-align: center;
+      color: #888;
+      padding: 20px 0;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <div class="logo">⚡ 巨石玩理</div>
+  <div class="subtitle">課後即時練習</div>
+
+  <!-- 登入畫面 -->
+  <div id="loginSection">
+    <h2>進入練習前，先輸入資料</h2>
+    <input type="text" id="inputName" placeholder="姓名" />
+    <input type="text" id="inputSchool" placeholder="學校" />
+    <button class="btn" onclick="startQuiz()">開始答題</button>
+  </div>
+
+  <!-- 答題畫面 -->
+  <div id="quizSection" class="hidden">
+    <h2 id="quizTitle">題目載入中...</h2>
+    <div id="questionsContainer"></div>
+    <button class="btn" id="submitBtn" onclick="submitAnswers()">送出答案</button>
+  </div>
+
+  <!-- 結果畫面 -->
+  <div id="resultSection" class="hidden">
+    <div class="score-banner">
+      <div class="score" id="scoreText">0/0</div>
+      <div class="score-label">答對題數</div>
+    </div>
+    <div id="resultContainer"></div>
+  </div>
+</div>
+
+<script>
+  const API_URL = 'https://script.google.com/macros/s/AKfycbzUPj9JUyyxpbsG5zGvy1M1BTvlSrqIAkzOgxBcMAcKVNy2By8DF1kuOZgMy37ETlmiFw/exec';
+
+  let studentName = '';
+  let studentSchool = '';
+  let questions = [];
+  let submitted = false;
+
+  async function startQuiz() {
+    studentName = document.getElementById('inputName').value.trim();
+    studentSchool = document.getElementById('inputSchool').value.trim();
+
+    if (!studentName || !studentSchool) {
+      alert('請填寫姓名和學校');
+      return;
+    }
+
+    document.getElementById('loginSection').classList.add('hidden');
+    document.getElementById('quizSection').classList.remove('hidden');
+    document.getElementById('questionsContainer').innerHTML = '<div class="loading">題目載入中...</div>';
+
+    try {
+      const res = await fetch(`${API_URL}?action=getQuestions`);
+      const data = await res.json();
+      questions = data.questions;
+
+      if (!questions || questions.length === 0) {
+        document.getElementById('questionsContainer').innerHTML = '<div class="loading">目前沒有題目，請稍後再試。</div>';
+        return;
+      }
+
+      renderQuestions();
+    } catch (e) {
+      document.getElementById('questionsContainer').innerHTML = '<div class="loading">載入失敗，請重新整理頁面。</div>';
+    }
+  }
+
+  function renderQuestions() {
+    const container = document.getElementById('questionsContainer');
+    container.innerHTML = '';
+
+    questions.forEach((q, idx) => {
+      const block = document.createElement('div');
+      block.className = 'question-block';
+      block.innerHTML = `
+        <div class="q-number">第 ${idx + 1} 題</div>
+        <div class="q-text">${q.question}</div>
+        <div class="options">
+          ${['A','B','C','D'].map(opt => q.options[opt] ? `
+            <label>
+              <input type="radio" name="q${q.id}" value="${opt}" />
+              <span><strong>${opt}．</strong>${q.options[opt]}</span>
+            </label>
+          ` : '').join('')}
+        </div>
+      `;
+      container.appendChild(block);
+    });
+  }
+
+  async function submitAnswers() {
+    if (submitted) return;
+
+    const answers = {};
+    let allAnswered = true;
+
+    questions.forEach(q => {
+      const selected = document.querySelector(`input[name="q${q.id}"]:checked`);
+      if (selected) {
+        answers[q.id] = selected.value;
+      } else {
+        allAnswered = false;
+      }
+    });
+
+    if (!allAnswered) {
+      alert('還有題目沒有作答，請確認每題都有選擇。');
+      return;
+    }
+
+    submitted = true;
+    document.getElementById('submitBtn').disabled = true;
+    document.getElementById('submitBtn').textContent = '送出中...';
+
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'submitAnswers', name: studentName, school: studentSchool, answers })
+      });
+      const data = await res.json();
+      showResult(data);
+    } catch (e) {
+      alert('送出失敗，請確認網路後重試。');
+      submitted = false;
+      document.getElementById('submitBtn').disabled = false;
+      document.getElementById('submitBtn').textContent = '送出答案';
+    }
+  }
+
+  function showResult(data) {
+    document.getElementById('quizSection').classList.add('hidden');
+    document.getElementById('resultSection').classList.remove('hidden');
+    document.getElementById('scoreText').textContent = `${data.score} / ${data.total}`;
+
+    const container = document.getElementById('resultContainer');
+    container.innerHTML = '';
+
+    questions.forEach((q, idx) => {
+      const r = data.result[q.id];
+      const div = document.createElement('div');
+      div.className = `result-item ${r.isCorrect ? 'correct' : 'wrong'}`;
+      div.innerHTML = `
+        <div class="q-label">${r.isCorrect ? '✅' : '❌'} 第 ${idx+1} 題：${q.question}</div>
+        <div>你的答案：<strong>${r.userAnswer}</strong>　正確答案：<strong>${r.correct}</strong></div>
+        ${q.explanation ? `<div class="explanation">💡 ${q.explanation}</div>` : ''}
+      `;
+      container.appendChild(div);
+    });
+  }
+</script>
+</body>
+</html>
